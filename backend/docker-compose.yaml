@@ -1,0 +1,51 @@
+
+name: url-shortner-backend
+services:
+  db:
+    container_name: CassandraDB
+    image: cassandra:latest
+    hostname: cassandra
+    networks:
+      - url-shortner-network
+    ports:
+      - "9042:9042"
+    environment:
+      - CASSANDRA_LISTEN_ADDRESS=localhost
+    volumes:
+      - cassandra-db-volume:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD", "cqlsh", "-e", "DESCRIBE KEYSPACES"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  db-init:
+    container_name: CassandraInit
+    image: cassandra:latest
+    networks:
+    - url-shortner-network
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./db/data.cql:/init.cql
+    command: /bin/bash -c "echo '📜 Carregando schema do Cassandra...' && cqlsh db 9042 -f /init.cql && echo '✅ Keyspace e tabelas criados com sucesso.'"
+
+  app:
+    container_name: App
+    build: ./web
+    networks:
+      - url-shortner-network
+    ports:
+      - "8000:8000"
+    volumes:
+      - /Users/danielg.favero/Documents/estudos/url-shortner/backend/web:/app
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+networks:
+  url-shortner-network:
+
+volumes:
+  cassandra-db-volume:
